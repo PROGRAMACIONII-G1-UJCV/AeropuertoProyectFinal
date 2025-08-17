@@ -1,0 +1,120 @@
+﻿@page "/aeropuerto"
+@using AEROPUERTO.SHARED
+@using Aeropuerto.Cliente.Services
+@inject IAeropuertoService aeropuertoService
+
+<h3 class="mb-3">Aeropuertos</h3>
+
+<div class="d-flex align-items-center justify-content-between mb-3">
+    <a class="btn btn-success btn-sm" href="/aeropuerto/nuevo">
+        <i class="bi bi-plus-lg"></i> Nuevo
+    </a>
+
+    <div class="input-group input-group-sm" style="max-width: 320px;">
+        <span class="input-group-text"><i class="bi bi-search"></i></span>
+        <input class="form-control" placeholder="Buscar..."
+               @bind="filtro" @bind:event="oninput" />
+    </div>
+</div>
+
+<table class="table table-sm table-hover align-middle">
+    <thead class="table-light">
+        <tr>
+            <th>Nombre</th>
+            <th>Ciudad</th>
+            <th>País</th>
+            <th>Teléfono</th>
+            <th>Email</th>
+            <th>IATA</th>
+            <th>ICAO</th>
+            <th class="text-end">Acciones</th>
+        </tr>
+    </thead>
+    <tbody>
+        @if (lista is null)
+        {
+            <tr>
+                <td colspan="8" class="text-center py-4">
+                    <img style="width:48px" src="https://media.tenor.com/On7kvXhzml4AAAAi/loading-gif.gif" />
+                </td>
+            </tr>
+        }
+        else if (!PaginaActual.Any())
+        {
+            <tr><td colspan="8" class="text-center text-muted py-4">Sin resultados</td></tr>
+        }
+        else
+        {
+            @foreach (var a in PaginaActual)
+            {
+                <tr>
+                    <td>@a.Nombre</td>
+                    <td>@a.Ciudad</td>
+                    <td>@a.Pais</td>
+                    <td>@a.Telefono</td>
+                    <td>@a.Email</td>
+                    <td>@a.CodigoIATA</td>
+                    <td>@a.CodigoICAO</td>
+                    <td class="text-end text-nowrap">
+                        <a class="btn btn-primary btn-sm me-1" href="@($"aeropuerto/{a.IdAeropuerto}")" title="Editar">
+                            <i class="bi bi-pencil"></i>
+                        </a>
+                        <button class="btn btn-danger btn-sm" @onclick="() => Eliminar(a.IdAeropuerto)" title="Eliminar">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </td>
+                </tr>
+            }
+        }
+    </tbody>
+</table>
+
+<!-- Paginación simple -->
+<div class="d-flex justify-content-between">
+    <small class="text-muted">
+        Mostrando @PaginaActual.Count() de @Filtrados.Count() registros (página @pagina de @totalPaginas)
+    </small>
+    <div class="btn-group btn-group-sm">
+        <button class="btn btn-outline-secondary" disabled="@(pagina == 1)" @onclick="() => IrA(1)">&laquo;</button>
+        <button class="btn btn-outline-secondary" disabled="@(pagina == 1)" @onclick="() => IrA(pagina - 1)">&lsaquo;</button>
+        <span class="btn btn-outline-secondary disabled">@pagina</span>
+        <button class="btn btn-outline-secondary" disabled="@(pagina == totalPaginas)" @onclick="() => IrA(pagina + 1)">&rsaquo;</button>
+        <button class="btn btn-outline-secondary" disabled="@(pagina == totalPaginas)" @onclick="() => IrA(totalPaginas)">&raquo;</button>
+    </div>
+</div>
+
+@code {
+    List<AeropuertoDto>? lista;
+    string filtro = "";
+    int pagina = 1, tamPagina = 10;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try { lista = await aeropuertoService.Lista(); }
+        catch (Exception ex) { lista = new(); Console.Error.WriteLine(ex); }
+    }
+
+    IEnumerable<AeropuertoDto> Filtrados =>
+        string.IsNullOrWhiteSpace(filtro)
+        ? (lista ?? Enumerable.Empty<AeropuertoDto>())
+        : (lista ?? Enumerable.Empty<AeropuertoDto>())
+            .Where(a => ($"{a.Nombre} {a.Ciudad} {a.Pais} {a.Email} {a.Telefono} {a.CodigoIATA} {a.CodigoICAO}")
+                .Contains(filtro, StringComparison.OrdinalIgnoreCase));
+
+    int totalPaginas => Math.Max(1, (int)Math.Ceiling(Filtrados.Count() / (double)tamPagina));
+
+    IEnumerable<AeropuertoDto> PaginaActual =>
+        Filtrados.Skip((pagina - 1) * tamPagina).Take(tamPagina);
+
+    void IrA(int n) => pagina = Math.Clamp(n, 1, totalPaginas);
+
+    async Task Eliminar(int id)
+    {
+        try
+        {
+            var ok = await aeropuertoService.Eliminar(id);
+            if (ok) lista = lista!.Where(x => x.IdAeropuerto != id).ToList();
+        }
+        catch (Exception ex) { Console.Error.WriteLine(ex); }
+    }
+}

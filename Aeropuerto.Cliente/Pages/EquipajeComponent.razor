@@ -1,0 +1,164 @@
+﻿@page "/equipaje"
+
+<h3 class="mb-3">Equipaje</h3>
+
+<div class="d-flex align-items-center justify-content-between mb-3">
+    <div class="d-flex gap-2">
+        <a class="btn btn-success btn-sm"><i class="bi bi-bag-plus"></i> Nuevo</a>
+        <button class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-clockwise"></i> Refrescar</button>
+    </div>
+
+    <div class="input-group input-group-sm" style="max-width: 320px;">
+        <span class="input-group-text"><i class="bi bi-search"></i></span>
+        <input class="form-control" placeholder="Buscar equipaje..." @bind="filtro" @bind:event="oninput" />
+    </div>
+</div>
+
+<table class="table table-sm table-hover align-middle">
+    <thead class="table-light">
+        <tr>
+            <th>Boleto (Reserva)</th>
+            <th>Peso (kg)</th>
+            <th>Descripción</th>
+            <th>Tipo</th>
+            <th>Ubicación</th>
+            <th>Hora Registro</th>
+            <th>Estado</th>
+            <th>Observaciones</th>
+            <th class="text-end">Acciones</th>
+        </tr>
+    </thead>
+    <tbody>
+        @if (!PaginaActual.Any())
+        {
+            <tr><td colspan="9" class="text-center text-muted py-4">Sin resultados</td></tr>
+        }
+        else
+        {
+            @foreach (var e in PaginaActual)
+            {
+                <tr>
+                    <td>@e.BoletoReserva</td>
+                    <td>@e.Peso.ToString("0.00")</td>
+                    <td>@e.Descripcion</td>
+                    <td>@e.Tipo</td>
+                    <td>@e.Ubicacion</td>
+                    <td>@e.HoraRegistro.ToString("dd/MM/yyyy HH:mm")</td>
+                    <td>
+                        <span class="badge @ClaseEstado(e.Estado)">@e.Estado</span>
+                    </td>
+                    <td>@e.Observaciones</td>
+                    <td class="text-end text-nowrap">
+                        <button class="btn btn-primary btn-sm me-1" title="Editar"><i class="bi bi-pencil"></i></button>
+                        <button class="btn btn-info btn-sm me-1" title="Detalles"><i class="bi bi-eye"></i></button>
+                        <button class="btn btn-danger btn-sm" title="Eliminar"><i class="bi bi-trash"></i></button>
+                    </td>
+                </tr>
+            }
+        }
+    </tbody>
+</table>
+
+<!-- Paginación -->
+<div class="d-flex align-items-center justify-content-between">
+    <small class="text-muted">
+        Mostrando @PaginaActual.Count() de @Filtrados.Count() registros (página @pagina de @totalPaginas)
+    </small>
+
+    <nav>
+        <ul class="pagination pagination-sm mb-0">
+            <li class="page-item @(pagina == 1 ? "disabled" : "")">
+                <button class="page-link" @onclick="(() => IrA(1))" title="Primera"><i class="bi bi-chevron-double-left"></i></button>
+            </li>
+            <li class="page-item @(pagina == 1 ? "disabled" : "")">
+                <button class="page-link" @onclick="(() => IrA(pagina - 1))" title="Anterior"><i class="bi bi-chevron-left"></i></button>
+            </li>
+
+            @foreach (var n in NumerosDePagina)
+            {
+                <li class="page-item @(n == pagina ? "active" : "")">
+                    <button class="page-link" @onclick="(() => IrA(n))">@n</button>
+                </li>
+            }
+
+            <li class="page-item @(pagina == totalPaginas ? "disabled" : "")">
+                <button class="page-link" @onclick="(() => IrA(pagina + 1))" title="Siguiente"><i class="bi bi-chevron-right"></i></button>
+            </li>
+            <li class="page-item @(pagina == totalPaginas ? "disabled" : "")">
+                <button class="page-link" @onclick="(() => IrA(totalPaginas))" title="Última"><i class="bi bi-chevron-double-right"></i></button>
+            </li>
+        </ul>
+    </nav>
+</div>
+
+@code {
+    int pagina = 1;
+    int tamPagina = 2; // con 3 registros se verán 2 páginas
+    string filtro = string.Empty;
+
+    // Datos de ejemplo (en duro)
+    List<EquipajeVm> datos = new()
+  {
+    new EquipajeVm{
+      IdEquipaje=1, BoletoReserva="AB12CD", Peso=18.50m, Descripcion="Maleta grande roja",
+      Estado="Registrado", HoraRegistro=new DateTime(2025,3,6,10,20,0),
+      Tipo="Facturado", Ubicacion="Mostrador 3 - Toncontín", Observaciones="Frágil"
+    },
+    new EquipajeVm{
+      IdEquipaje=2, BoletoReserva="EF34GH", Peso=7.20m, Descripcion="Mochila negra",
+      Estado="En vuelo", HoraRegistro=new DateTime(2025,3,6,11,05,0),
+      Tipo="Cabina", Ubicacion="Bodega A - HN202", Observaciones=""
+    },
+    new EquipajeVm{
+      IdEquipaje=3, BoletoReserva="IJ56KL", Peso=20.00m, Descripcion="Maleta azul con stickers",
+      Estado="Entregado", HoraRegistro=new DateTime(2025,3,5,19,40,0),
+      Tipo="Facturado", Ubicacion="Cinta 2 - SPS", Observaciones="Retirada por pasajero"
+    }
+  };
+
+    IEnumerable<EquipajeVm> Filtrados =>
+        string.IsNullOrWhiteSpace(filtro)
+          ? datos
+          : datos.Where(e =>
+              (e.BoletoReserva + " " + e.Descripcion + " " + e.Tipo + " " + e.Ubicacion + " " + e.Estado)
+              .Contains(filtro, StringComparison.OrdinalIgnoreCase));
+
+    int totalPaginas => Math.Max(1, (int)Math.Ceiling(Filtrados.Count() / (double)tamPagina));
+    IEnumerable<EquipajeVm> PaginaActual => Filtrados.Skip((pagina - 1) * tamPagina).Take(tamPagina);
+
+    IEnumerable<int> NumerosDePagina
+    {
+        get
+        {
+            var start = Math.Max(1, pagina - 2);
+            var end = Math.Min(totalPaginas, start + 4);
+            start = Math.Max(1, end - 4);
+            return Enumerable.Range(start, end - start + 1);
+        }
+    }
+
+    void IrA(int n) => pagina = Math.Clamp(n, 1, totalPaginas);
+
+    string ClaseEstado(string estado) => estado switch
+    {
+        "Registrado" => "bg-primary-subtle text-primary border border-primary-subtle",
+        "En vuelo" => "bg-info-subtle text-info border border-info-subtle",
+        "Entregado" => "bg-success-subtle text-success border border-success-subtle",
+        "Extraviado" => "bg-danger-subtle text-danger border border-danger-subtle",
+        _ => "bg-secondary-subtle text-secondary border border-secondary-subtle"
+    };
+
+    class EquipajeVm
+    {
+        public int IdEquipaje { get; set; }
+        // En lugar de IdBoleto, mostramos un identificador legible:
+        public string BoletoReserva { get; set; } = "";
+        public decimal Peso { get; set; }
+        public string Descripcion { get; set; } = "";
+        public string Estado { get; set; } = "";
+        public DateTime HoraRegistro { get; set; }
+        public string Tipo { get; set; } = "";
+        public string Ubicacion { get; set; } = "";
+        public string Observaciones { get; set; } = "";
+    }
+}

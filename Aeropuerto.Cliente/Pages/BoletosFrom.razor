@@ -1,0 +1,177 @@
+﻿@page "/boletos/nuevo"
+@page "/boletos/editar/{id:int}"
+
+@using AEROPUERTO.SHARED
+@using Aeropuerto.Cliente.Services
+
+@inject IBoletoService boletoService
+@inject IVueloService vueloService
+@inject IPasajeroService pasajeroService
+@inject NavigationManager nav
+
+<h3>@titulo</h3>
+
+@if (!string.IsNullOrEmpty(error))
+{
+<div class="alert alert-danger py-2">@error</div>
+}
+
+<EditForm Model="modelo" OnValidSubmit="OnSave">
+    <DataAnnotationsValidator />
+    <ValidationSummary />
+
+    <div class="row g-3">
+
+        <!-- VUELO -->
+        <div class="col-md-6">
+            <label class="form-label">Vuelo</label>
+            <select class="form-select"
+                    value="@modelo.IdVuelo"
+                    @onchange="(e => modelo.IdVuelo = int.TryParse(e.Value?.ToString(), out var v) ? v : 0)">
+                <option value="0">-- Selecciona un vuelo --</option>
+                @foreach (var v in vuelos)
+                {
+                    <option value="@v.IdVuelo">@v.NumeroVuelo - @v.FechaVuelo.ToShortDateString()</option>
+                }
+            </select>
+            <ValidationMessage For="@(() => modelo.IdVuelo)" />
+        </div>
+
+        <!-- PASAJERO -->
+        <div class="col-md-6">
+            <label class="form-label">Pasajero</label>
+
+            <select class="form-select"
+                    value="@modelo.IdPasajero"
+                    @onchange="(e => modelo.IdPasajero = int.TryParse(e.Value?.ToString(), out var v) ? v : 0)">
+                <option value="0">-- Selecciona un pasajero --</option>
+                @foreach (var p in pasajeros)
+                {
+                    <option value="@p.IdPasajero">@p.Nombre @p.Apellido</option>
+                }
+            </select>
+
+            <ValidationMessage For="@(() => modelo.IdPasajero)" />
+        </div>
+
+        <div class="col-md-3">
+            <label class="form-label">Asiento</label>
+            <InputText class="form-control" @bind-Value="modelo.Asiento" maxlength="10" />
+            <small class="text-muted">Ej: 12A, 4C…</small>
+            <ValidationMessage For="@(() => modelo.Asiento)" />
+        </div>
+
+        <div class="col-md-3">
+            <label class="form-label">Precio</label>
+            <InputNumber class="form-control" TValue="decimal" @bind-Value="modelo.Precio" />
+            <ValidationMessage For="@(() => modelo.Precio)" />
+        </div>
+
+        <div class="col-md-3">
+            <label class="form-label">Fecha de compra</label>
+            <InputDate class="form-control" TValue="DateTime" @bind-Value="modelo.FechaCompra" />
+            <ValidationMessage For="@(() => modelo.FechaCompra)" />
+        </div>
+
+        <div class="col-md-3">
+            <label class="form-label">Estado</label>
+            <select class="form-select"
+                    value="@modelo.Estado"
+                    @onchange="e => modelo.Estado = e.Value?.ToString() ?? string.Empty">
+                <option value="">-- Selecciona --</option>
+                <option value="Activo">Emitido</option>
+                <option value="Cancelado">Cancelado</option>
+                <option value="Usado">Usado</option>
+            </select>
+            <ValidationMessage For="@(() => modelo.Estado)" />
+        </div>
+
+        <div class="col-md-4">
+            <label class="form-label">Forma de pago</label>
+            <select class="form-select"
+                    value="@modelo.FormaPago"
+                    @onchange="e => modelo.FormaPago = e.Value?.ToString() ?? string.Empty">
+                <option value="">-- Selecciona --</option>
+                <option value="Efectivo">Efectivo</option>
+                <option value="Tarjeta">Tarjeta</option>
+                <option value="Transferencia">Transferencia</option>
+            </select>
+            <ValidationMessage For="@(() => modelo.FormaPago)" />
+        </div>
+
+        <div class="col-md-8">
+            <label class="form-label">Código de reserva (opcional)</label>
+            <InputText class="form-control" @bind-Value="modelo.CodigoReserva" maxlength="30" />
+            <small class="text-muted">Si lo dejas vacío, se generará automáticamente.</small>
+        </div>
+
+    </div>
+
+    <div class="mt-3 d-flex gap-2">
+        <button class="btn btn-primary" type="submit">@btnText</button>
+        <a class="btn btn-secondary" href="/boletos">Volver</a>
+    </div>
+</EditForm>
+
+@code {
+    [Parameter] public int? id { get; set; }
+
+    string titulo = "Nuevo boleto";
+    string btnText = "Guardar";
+    string? error;
+
+    BoletoDto modelo = new();
+    List<VueloDto>
+    vuelos = new();
+    List<PasajeroDto>
+        pasajeros = new();
+
+        protected override async Task OnInitializedAsync()
+        {
+        vuelos = await vueloService.Lista();
+        pasajeros = await pasajeroService.Lista();
+
+        if (id is > 0)
+        {
+        titulo = "Editar boleto";
+        btnText = "Actualizar";
+        modelo = await boletoService.Buscar(id.Value);
+        }
+        else
+        {
+        modelo.IdVuelo = 0;
+        modelo.IdPasajero = 0;
+        modelo.Asiento = string.Empty;
+        modelo.Precio = 0m;
+        modelo.FechaCompra = DateTime.Today;
+        modelo.Estado = "";
+        modelo.FormaPago = "";
+        modelo.CodigoReserva = "";
+        }
+        }
+
+        async Task OnSave()
+        {
+        error = null;
+
+        if (modelo.IdVuelo <= 0) { error = "Debes seleccionar un vuelo."; return; }
+        if (modelo.IdPasajero <= 0) { error = "Debes seleccionar un pasajero."; return; }
+        if (string.IsNullOrWhiteSpace(modelo.Asiento)) { error = "El asiento es obligatorio."; return; }
+        if (string.IsNullOrWhiteSpace(modelo.Estado)) { error = "El estado es obligatorio."; return; }
+        if (string.IsNullOrWhiteSpace(modelo.FormaPago)) { error = "La forma de pago es obligatoria."; return; }
+
+        try
+        {
+        if (id is > 0)
+        await boletoService.Editar(id.Value, modelo);
+        else
+        await boletoService.Guardar(modelo);
+
+        nav.NavigateTo("/boletos");
+        }
+        catch (Exception ex)
+        {
+        error = ex.Message;
+        }
+        }
+        }

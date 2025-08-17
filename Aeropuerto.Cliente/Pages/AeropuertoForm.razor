@@ -1,0 +1,156 @@
+﻿@page "/aeropuerto/nuevo"
+@page "/aeropuerto/{idAeropuertoEditar:int}"
+
+@using System.ComponentModel.DataAnnotations
+@using AEROPUERTO.SHARED
+@using Aeropuerto.Cliente.Services
+@inject IAeropuertoService aeropuertoService
+@inject NavigationManager nav
+
+<h3>@titulo</h3>
+
+<EditForm Model="modelo" OnValidSubmit="Guardar">
+    <DataAnnotationsValidator />
+    <div class="row g-3">
+        <div class="col-md-6">
+            <label class="form-label">Nombre</label>
+            <InputText class="form-control" @bind-Value="modelo.Nombre" />
+            <ValidationMessage For="() => modelo.Nombre" />
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">Ciudad</label>
+            <InputText class="form-control" @bind-Value="modelo.Ciudad" />
+            <ValidationMessage For="() => modelo.Ciudad" />
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">País</label>
+            <InputText class="form-control" @bind-Value="modelo.Pais" />
+            <ValidationMessage For="() => modelo.Pais" />
+        </div>
+
+        <div class="col-md-6">
+            <label class="form-label">Dirección</label>
+            <InputText class="form-control" @bind-Value="modelo.Direccion" />
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">Teléfono</label>
+            <InputText class="form-control" @bind-Value="modelo.Telefono" />
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">Email</label>
+            <InputText class="form-control" @bind-Value="modelo.Email" />
+            <ValidationMessage For="() => modelo.Email" />
+        </div>
+
+        <div class="col-md-2">
+            <label class="form-label">IATA</label>
+            <InputText class="form-control" @bind-Value="modelo.CodigoIATA" maxlength="3" />
+            <ValidationMessage For="() => modelo.CodigoIATA" />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label">ICAO</label>
+            <InputText class="form-control" @bind-Value="modelo.CodigoICAO" maxlength="4" />
+            <ValidationMessage For="() => modelo.CodigoICAO" />
+        </div>
+    </div>
+
+    <div class="mt-3 d-flex gap-2">
+        <button class="btn btn-primary" type="submit">@btnTexto</button>
+        <a class="btn btn-warning" href="/aeropuerto">Volver</a>
+    </div>
+</EditForm>
+
+@code {
+    [Parameter] public int idAeropuertoEditar { get; set; }
+
+    string titulo = "";
+    string btnTexto = "";
+
+    AeropuertoVm modelo = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (idAeropuertoEditar != 0)
+        {
+            var dto = await aeropuertoService.Buscar(idAeropuertoEditar);
+            if (dto is not null)
+            {
+                modelo = new AeropuertoVm
+                {
+                    IdAeropuerto = dto.IdAeropuerto,
+                    Nombre = dto.Nombre,
+                    Ciudad = dto.Ciudad,
+                    Pais = dto.Pais,
+                    Direccion = dto.Direccion,
+                    Telefono = dto.Telefono,
+                    Email = dto.Email,
+                    CodigoIATA = dto.CodigoIATA,
+                    CodigoICAO = dto.CodigoICAO
+                };
+            }
+            titulo = "Editar Aeropuerto";
+            btnTexto = "Actualizar";
+        }
+        else
+        {
+            titulo = "Nuevo Aeropuerto";
+            btnTexto = "Guardar";
+        }
+    }
+
+    private async Task Guardar()
+    {
+        var dto = new AeropuertoDto
+        {
+            IdAeropuerto = modelo.IdAeropuerto,
+            Nombre = modelo.Nombre,
+            Ciudad = modelo.Ciudad,
+            Pais = modelo.Pais,
+            Direccion = modelo.Direccion,
+            Telefono = modelo.Telefono,
+            Email = modelo.Email,
+            CodigoIATA = string.IsNullOrWhiteSpace(modelo.CodigoIATA) ? null : modelo.CodigoIATA?.ToUpper(),
+            CodigoICAO = string.IsNullOrWhiteSpace(modelo.CodigoICAO) ? null : modelo.CodigoICAO?.ToUpper()
+        };
+
+        try
+        {
+            int id = (idAeropuertoEditar == 0)
+                ? await aeropuertoService.Guardar(dto)
+                : await aeropuertoService.Editar(idAeropuertoEditar, dto);
+
+            if (id != 0) nav.NavigateTo("/aeropuerto");
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine(ex);
+        }
+    }
+
+    // VM con validación
+    class AeropuertoVm
+    {
+        public int IdAeropuerto { get; set; }
+
+        [Required(ErrorMessage = "El nombre es obligatorio")]
+        public string Nombre { get; set; } = "";
+
+        [Required(ErrorMessage = "La ciudad es obligatoria")]
+        public string Ciudad { get; set; } = "";
+
+        [Required(ErrorMessage = "El país es obligatorio")]
+        public string Pais { get; set; } = "";
+
+        public string? Direccion { get; set; }
+        public string? Telefono { get; set; }
+
+        [EmailAddress(ErrorMessage = "Email no válido")]
+        public string? Email { get; set; }
+
+        [StringLength(3, MinimumLength = 3, ErrorMessage = "IATA debe tener 3 letras")]
+        public string? CodigoIATA { get; set; }
+
+        [StringLength(4, MinimumLength = 4, ErrorMessage = "ICAO debe tener 4 letras")]
+        public string? CodigoICAO { get; set; }
+    }
+}

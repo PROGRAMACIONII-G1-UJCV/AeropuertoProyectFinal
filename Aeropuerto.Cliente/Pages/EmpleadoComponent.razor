@@ -1,0 +1,121 @@
+﻿@page "/empleado"
+@using AEROPUERTO.SHARED
+@using Aeropuerto.Cliente.Services
+@inject IEmpleadoService svc
+
+<h3 class="mb-3">Empleados</h3>
+
+<div class="d-flex justify-content-between mb-3">
+    <a class="btn btn-success btn-sm" href="/empleado/nuevo">
+        <i class="bi bi-person-plus"></i> Nuevo
+    </a>
+
+    <div class="input-group input-group-sm" style="max-width:320px;">
+        <span class="input-group-text"><i class="bi bi-search"></i></span>
+        <input class="form-control" placeholder="Buscar..." @bind="filtro" @bind:event="oninput" />
+    </div>
+</div>
+
+<table class="table table-sm table-hover align-middle">
+    <thead class="table-light">
+        <tr>
+            <th>Nombre</th>
+            <th>Apellido</th>
+            <th>Edad</th>
+            <th>Cargo</th>
+            <th>Aeropuerto</th>
+            <th>Fecha Ingreso</th>
+            <th>Email</th>
+            <th>Teléfono</th>
+            <th>Estado</th>
+            <th class="text-end">Acciones</th>
+        </tr>
+    </thead>
+    <tbody>
+        @if (lista is null)
+        {
+            <tr>
+                <td colspan="10" class="text-center py-4">
+                    <img style="width:48px" src="https://media.tenor.com/On7kvXhzml4AAAAi/loading-gif.gif" />
+                </td>
+            </tr>
+        }
+        else if (!PaginaActual.Any())
+        {
+            <tr><td colspan="10" class="text-center text-muted py-4">Sin resultados</td></tr>
+        }
+        else
+        {
+            @foreach (var e in PaginaActual)
+            {
+                <tr>
+                    <td>@e.Nombre</td>
+                    <td>@e.Apellido</td>
+                    <td>@e.Edad</td>
+                    <td>@e.Cargo</td>
+                    <td>@e.AeropuertoNombre</td>
+                    <td>@e.FechaIngreso.ToString("dd/MM/yyyy")</td>
+                    <td>@e.Email</td>
+                    <td>@e.Telefono</td>
+                    <td>
+                        @if (e.Estado)
+                        {
+                            <span class="badge bg-success-subtle text-success border border-success-subtle">Activo</span>
+                        }
+                        else
+                        {
+
+                            <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">Inactivo</span>
+                        }
+                    </td>
+                    <td class="text-end text-nowrap">
+                        <a class="btn btn-primary btn-sm me-1" href="@($"empleado/{e.IdEmpleado}")"><i class="bi bi-pencil"></i></a>
+                        <button class="btn btn-danger btn-sm" @onclick="@(() => Eliminar(e.IdEmpleado))"><i class="bi bi-trash"></i></button>
+                    </td>
+                </tr>
+            }
+        }
+    </tbody>
+</table>
+
+<div class="d-flex justify-content-between">
+    <small class="text-muted">Mostrando @PaginaActual.Count() de @Filtrados.Count() (pág. @pagina de @totalPaginas)</small>
+    <div class="btn-group btn-group-sm">
+        <button class="btn btn-outline-secondary" disabled="@(pagina == 1)" @onclick="() => IrA(1)">&laquo;</button>
+        <button class="btn btn-outline-secondary" disabled="@(pagina == 1)" @onclick="() => IrA(pagina - 1)">&lsaquo;</button>
+        <span class="btn btn-outline-secondary disabled">@pagina</span>
+        <button class="btn btn-outline-secondary" disabled="@(pagina == totalPaginas)" @onclick="() => IrA(pagina + 1)">&rsaquo;</button>
+        <button class="btn btn-outline-secondary" disabled="@(pagina == totalPaginas)" @onclick="() => IrA(totalPaginas)">&raquo;</button>
+    </div>
+</div>
+
+@code {
+    List<EmpleadoDto>? lista;
+    string filtro = "";
+    int pagina = 1, tamPagina = 10;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try { lista = await svc.Lista(); } catch { lista = new(); }
+    }
+
+    IEnumerable<EmpleadoDto> Filtrados => string.IsNullOrWhiteSpace(filtro)
+        ? (lista ?? Enumerable.Empty<EmpleadoDto>())
+        : (lista ?? Enumerable.Empty<EmpleadoDto>())
+            .Where(e => ($"{e.Nombre} {e.Apellido} {e.Cargo} {e.AeropuertoNombre} {e.Email} {e.Telefono}")
+                .Contains(filtro, StringComparison.OrdinalIgnoreCase));
+
+    int totalPaginas => Math.Max(1, (int)Math.Ceiling(Filtrados.Count() / (double)tamPagina));
+    IEnumerable<EmpleadoDto> PaginaActual => Filtrados.Skip((pagina - 1) * tamPagina).Take(tamPagina);
+    void IrA(int n) => pagina = Math.Clamp(n, 1, totalPaginas);
+
+    async Task Eliminar(int id)
+    {
+        try
+        {
+            if (await svc.Eliminar(id))
+                lista = lista!.Where(x => x.IdEmpleado != id).ToList();
+        }
+        catch (Exception ex) { Console.Error.WriteLine(ex); }
+    }
+}

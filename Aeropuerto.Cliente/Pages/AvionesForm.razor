@@ -1,0 +1,101 @@
+﻿@page "/aviones/nuevo"
+@page "/aviones/editar/{id:int}"
+
+@using AEROPUERTO.SHARED
+@using Aeropuerto.Cliente.Services
+@inject IAvionService avionService
+@inject IAerolineaService aerolineaService
+@inject NavigationManager nav
+
+<h3>@titulo</h3>
+
+<EditForm Model="modelo" OnValidSubmit="OnSave">
+    <DataAnnotationsValidator />
+    <ValidationSummary />
+
+    <div class="mb-2">
+        <label>Matrícula</label>
+        <InputText class="form-control" @bind-Value="modelo.Matricula" />
+    </div>
+
+    <div class="mb-2">
+        <label>Modelo</label>
+        <InputText class="form-control" @bind-Value="modelo.Modelo" />
+    </div>
+
+    <div class="mb-2">
+        <label>Capacidad</label>
+        <InputNumber class="form-control" @bind-Value="modelo.Capacidad" />
+    </div>
+
+    <div class="mb-2">
+        <label>Año de fabricación</label>
+        <InputNumber class="form-control" @bind-Value="modelo.AnioFabricacion" />
+    </div>
+
+    <div class="mb-2">
+        <label>Aerolínea</label>
+        <InputSelect class="form-select" @bind-Value="modelo.IdAerolinea">
+            <option value="0">-- Selecciona --</option>
+            @foreach (var a in aerolineas)
+            {
+                <option value="@a.IdAerolinea">@a.Nombre</option>
+            }
+        </InputSelect>
+    </div>
+
+    <div class="mb-2">
+        <label>Tipo</label>
+        <InputText class="form-control" @bind-Value="modelo.Tipo" />
+    </div>
+
+    <div class="mb-2">
+        <label>Último mantenimiento</label>
+
+        <InputDate @bind-Value="modelo.UltimoMantenimiento" class="form-control" />
+    </div>
+
+    <div class="form-check mb-3">
+        <InputCheckbox class="form-check-input" @bind-Value="modelo.Estado" />
+        <label class="form-check-label">Activo</label>
+    </div>
+
+    <button class="btn btn-primary">@btnText</button>
+    <a class="btn btn-secondary" href="/aviones">Volver</a>
+</EditForm>
+
+@code {
+    [Parameter] public int? id { get; set; }
+
+    AvionDto modelo = new();
+    List<AerolineaDto> aerolineas = new();
+    string titulo = "Nuevo avión";
+    string btnText = "Guardar";
+
+    protected override async Task OnInitializedAsync()
+    {
+        aerolineas = await aerolineaService.Lista();
+
+        if (id is > 0)
+        {
+            modelo = await avionService.Buscar(id.Value);
+            titulo = "Editar avión";
+            btnText = "Actualizar";
+        }
+        else
+        {
+            modelo.Estado = true;
+            modelo.IdAerolinea = 0; // opción "-- Selecciona --"
+        }
+    }
+
+    async Task OnSave()
+    {
+        if (id is > 0)
+            await avionService.Editar(id.Value, modelo);
+        else
+            await avionService.Guardar(modelo);
+
+        nav.NavigateTo("/aviones");
+    }
+}

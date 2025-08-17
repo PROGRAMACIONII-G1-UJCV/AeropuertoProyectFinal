@@ -1,0 +1,204 @@
+﻿@page "/vuelos/nuevo"
+@page "/vuelos/editar/{id:int}"
+
+@using AEROPUERTO.SHARED
+@using Aeropuerto.Cliente.Services
+
+@inject IVueloService vueloService
+@inject IAeropuertoService aeropuertoService
+@inject IAvionService avionService
+@inject NavigationManager nav
+
+<h3>@titulo</h3>
+
+@if (!string.IsNullOrEmpty(error))
+{
+    <div class="alert alert-danger py-2">@error</div>
+}
+
+<EditForm Model="modelo" OnValidSubmit="OnSave">
+    <DataAnnotationsValidator />
+    <ValidationSummary />
+
+    <div class="row g-3">
+
+        <div class="col-md-4">
+            <label class="form-label">Número de vuelo</label>
+            <InputText class="form-control" @bind-Value="modelo.NumeroVuelo" maxlength="20" />
+            <ValidationMessage For="@(() => modelo.NumeroVuelo)" />
+        </div>
+
+        <div class="col-md-4">
+            <label class="form-label">Aeropuerto origen</label>
+            <InputSelect class="form-select" @bind-Value="modelo.IdAeropuertoOrigen">
+                <option value="0">-- Selecciona --</option>
+                @foreach (var a in aeropuertos)
+                {
+                    <option value="@a.IdAeropuerto">@a.Nombre (@a.Ciudad)</option>
+                }
+            </InputSelect>
+            <ValidationMessage For="@(() => modelo.IdAeropuertoOrigen)" />
+        </div>
+
+        <div class="col-md-4">
+            <label class="form-label">Aeropuerto destino</label>
+            <InputSelect class="form-select" @bind-Value="modelo.IdAeropuertoDestino">
+                <option value="0">-- Selecciona --</option>
+                @foreach (var a in aeropuertos)
+                {
+                    <option value="@a.IdAeropuerto">@a.Nombre (@a.Ciudad)</option>
+                }
+            </InputSelect>
+            <ValidationMessage For="@(() => modelo.IdAeropuertoDestino)" />
+        </div>
+
+        <div class="col-md-4">
+            <label class="form-label">Avión</label>
+            <InputSelect class="form-select" @bind-Value="modelo.IdAvion">
+                <option value="0">-- Selecciona --</option>
+                @foreach (var v in aviones)
+                {
+                    <option value="@v.IdAvion">@v.Matricula - @v.Modelo</option>
+                }
+            </InputSelect>
+            <ValidationMessage For="@(() => modelo.IdAvion)" />
+        </div>
+
+        <div class="col-md-4">
+            <label class="form-label">Fecha del vuelo</label>
+            <!-- DatePicker con DateTime (solo fecha) -->
+            <InputDate class="form-control" @bind-Value="fechaDate" />
+        </div>
+
+        <div class="col-md-2">
+            <label class="form-label">Hora salida</label>
+            <!-- Usamos string "HH:mm"; NO bind a DateTime/TimeOnly -->
+            <input class="form-control" type="time" value="@horaSalidaStr" @onchange="OnHoraSalidaChanged" />
+        </div>
+
+        <div class="col-md-2">
+            <label class="form-label">Hora llegada</label>
+            <input class="form-control" type="time" value="@horaLlegadaStr" @onchange="OnHoraLlegadaChanged" />
+        </div>
+
+        <div class="col-md-4">
+            <label class="form-label">Estado</label>
+            <InputSelect class="form-select" @bind-Value="modelo.Estado">
+                <option value="">-- Selecciona --</option>
+                <option>Programado</option>
+                <option>En Vuelo</option>
+                <option>Cancelado</option>
+                <option>Finalizado</option>
+            </InputSelect>
+            <ValidationMessage For="@(() => modelo.Estado)" />
+        </div>
+
+        <div class="col-md-4">
+            <label class="form-label">Precio</label>
+            <InputNumber class="form-control" @bind-Value="modelo.Precio" />
+            <ValidationMessage For="@(() => modelo.Precio)" />
+        </div>
+
+    </div>
+
+    <div class="mt-3 d-flex gap-2">
+        <button class="btn btn-primary" type="submit">@btnText</button>
+        <a class="btn btn-secondary" href="/vuelos">Volver</a>
+    </div>
+</EditForm>
+
+@code {
+    [Parameter] public int? id { get; set; }
+
+    string titulo = "Nuevo vuelo";
+    string btnText = "Guardar";
+    string? error;
+
+    VueloDto modelo = new();
+
+    // Combos
+    List<AeropuertoDto> aeropuertos = new();
+    List<AvionDto> aviones = new();
+
+    // UI: usamos DateTime para la fecha y string para horas
+    DateTime fechaDate = DateTime.Today;
+    string horaSalidaStr = "08:00";
+    string horaLlegadaStr = "10:00";
+
+    protected override async Task OnInitializedAsync()
+    {
+        aeropuertos = await aeropuertoService.Lista();
+        aviones = await avionService.Lista();
+
+        if (id is > 0)
+        {
+            titulo = "Editar vuelo";
+            btnText = "Actualizar";
+
+            modelo = await vueloService.Buscar(id.Value);
+
+            // DateOnly -> DateTime (para el InputDate)
+            fechaDate = modelo.FechaVuelo.ToDateTime(TimeOnly.MinValue);
+
+            // DateTime -> "HH:mm" (para los <input type="time">)
+            horaSalidaStr = modelo.HoraSalida.ToString("HH:mm");
+            horaLlegadaStr = modelo.HoraLlegada.ToString("HH:mm");
+        }
+        else
+        {
+            modelo.IdAeropuertoOrigen = 0;
+            modelo.IdAeropuertoDestino = 0;
+            modelo.IdAvion = 0;
+            modelo.Estado = "Programado";
+            modelo.Precio = 0m;
+        }
+    }
+
+    // Handlers de <input type="time"> para mantener strings
+    void OnHoraSalidaChanged(ChangeEventArgs e)
+        => horaSalidaStr = e.Value?.ToString() ?? "00:00";
+
+    void OnHoraLlegadaChanged(ChangeEventArgs e)
+        => horaLlegadaStr = e.Value?.ToString() ?? "00:00";
+
+    async Task OnSave()
+    {
+        error = null;
+
+        // Validaciones básicas
+        if (modelo.IdAeropuertoOrigen <= 0) { error = "Selecciona el aeropuerto de origen."; return; }
+        if (modelo.IdAeropuertoDestino <= 0) { error = "Selecciona el aeropuerto de destino."; return; }
+        if (modelo.IdAvion <= 0) { error = "Selecciona el avión."; return; }
+        if (string.IsNullOrWhiteSpace(modelo.NumeroVuelo)) { error = "Número de vuelo es obligatorio."; return; }
+        if (!TimeSpan.TryParse(horaSalidaStr, out var tsSalida)) { error = "Hora de salida inválida."; return; }
+        if (!TimeSpan.TryParse(horaLlegadaStr, out var tsLlegada)) { error = "Hora de llegada inválida."; return; }
+
+        // Mapear UI -> DTO
+        modelo.FechaVuelo = DateOnly.FromDateTime(fechaDate);
+
+        var toSalida = TimeOnly.FromTimeSpan(tsSalida);
+        var toLlegada = TimeOnly.FromTimeSpan(tsLlegada);
+
+        // Si tu DTO usa DateTime para horas (lo habitual):
+        modelo.HoraSalida = modelo.FechaVuelo.ToDateTime(toSalida);
+        modelo.HoraLlegada = modelo.FechaVuelo.ToDateTime(toLlegada);
+
+        // Si en tu DTO las horas fueran TimeOnly, en lugar de lo anterior:
+        // modelo.HoraSalidaOnly  = toSalida;
+        // modelo.HoraLlegadaOnly = toLlegada;
+
+        try
+        {
+            if (id is > 0)
+                await vueloService.Editar(id.Value, modelo);
+            else
+                await vueloService.Guardar(modelo);
+
+            nav.NavigateTo("/vuelos");
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+        }
+    }
+}

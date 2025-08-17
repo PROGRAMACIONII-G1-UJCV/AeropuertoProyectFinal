@@ -1,0 +1,159 @@
+﻿@page "/puertasembarque"
+
+<h3 class="mb-3">Puertas de Embarque</h3>
+
+<div class="d-flex align-items-center justify-content-between mb-3">
+    <div class="d-flex gap-2">
+        <a class="btn btn-success btn-sm"><i class="bi bi-plus-circle"></i> Nueva</a>
+        <button class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-clockwise"></i> Refrescar</button>
+    </div>
+
+    <div class="input-group input-group-sm" style="max-width: 340px;">
+        <span class="input-group-text"><i class="bi bi-search"></i></span>
+        <input class="form-control" placeholder="Buscar puerta..." @bind="filtro" @bind:event="oninput" />
+    </div>
+</div>
+
+<table class="table table-sm table-hover align-middle">
+    <thead class="table-light">
+        <tr>
+            <th>Aeropuerto</th>
+            <th>Número</th>
+            <th>Estado</th>
+            <th>Tipo</th>
+            <th>Capacidad</th>
+            <th>Piso</th>
+            <th>Estado Asignación</th>
+            <th>Observaciones</th>
+            <th class="text-end">Acciones</th>
+        </tr>
+    </thead>
+    <tbody>
+        @if (!PaginaActual.Any())
+        {
+            <tr><td colspan="9" class="text-center text-muted py-4">Sin resultados</td></tr>
+        }
+        else
+        {
+            @foreach (var p in PaginaActual)
+            {
+                <tr>
+                    <td>@p.AeropuertoNombre</td>
+                    <td>@p.Numero</td>
+                    <td><span class="badge @ClaseEstado(p.Estado)">@p.Estado</span></td>
+                    <td>@p.Tipo</td>
+                    <td>@p.Capacidad</td>
+                    <td>@p.Piso</td>
+                    <td>@p.EstadoAsignacion</td>
+                    <td>@p.Observaciones</td>
+                    <td class="text-end text-nowrap">
+                        <button class="btn btn-primary btn-sm me-1" title="Editar"><i class="bi bi-pencil"></i></button>
+                        <button class="btn btn-info btn-sm me-1" title="Detalles"><i class="bi bi-eye"></i></button>
+                        <button class="btn btn-danger btn-sm" title="Eliminar"><i class="bi bi-trash"></i></button>
+                    </td>
+                </tr>
+            }
+        }
+    </tbody>
+</table>
+
+<!-- Paginación -->
+<div class="d-flex align-items-center justify-content-between">
+    <small class="text-muted">
+        Mostrando @PaginaActual.Count() de @Filtrados.Count() registros (página @pagina de @totalPaginas)
+    </small>
+
+    <nav>
+        <ul class="pagination pagination-sm mb-0">
+            <li class="page-item @(pagina == 1 ? "disabled" : "")">
+                <button class="page-link" @onclick="(() => IrA(1))"><i class="bi bi-chevron-double-left"></i></button>
+            </li>
+            <li class="page-item @(pagina == 1 ? "disabled" : "")">
+                <button class="page-link" @onclick="(() => IrA(pagina - 1))"><i class="bi bi-chevron-left"></i></button>
+            </li>
+
+            @foreach (var n in NumerosDePagina)
+            {
+                <li class="page-item @(n == pagina ? "active" : "")">
+                    <button class="page-link" @onclick="(() => IrA(n))">@n</button>
+                </li>
+            }
+
+            <li class="page-item @(pagina == totalPaginas ? "disabled" : "")">
+                <button class="page-link" @onclick="(() => IrA(pagina + 1))"><i class="bi bi-chevron-right"></i></button>
+            </li>
+            <li class="page-item @(pagina == totalPaginas ? "disabled" : "")">
+                <button class="page-link" @onclick="(() => IrA(totalPaginas))"><i class="bi bi-chevron-double-right"></i></button>
+            </li>
+        </ul>
+    </nav>
+</div>
+
+@code {
+    int pagina = 1;
+    int tamPagina = 2;
+    string filtro = string.Empty;
+
+    // Datos ficticios de Honduras
+    List<PuertaVm> datos = new()
+  {
+    new PuertaVm{
+      IdPuerta=1, AeropuertoNombre="Aeropuerto Internacional Toncontín",
+      Numero="A1", Estado="Operativa", Tipo="Internacional", Capacidad=120,
+      Piso="1", EstadoAsignacion="Asignada", Observaciones="Cercana a migración"
+    },
+    new PuertaVm{
+      IdPuerta=2, AeropuertoNombre="Aeropuerto Internacional Palmerola",
+      Numero="B3", Estado="En mantenimiento", Tipo="Doméstica", Capacidad=90,
+      Piso="2", EstadoAsignacion="No asignada", Observaciones="Piso en reparación"
+    },
+    new PuertaVm{
+      IdPuerta=3, AeropuertoNombre="Aeropuerto Internacional Golosón",
+      Numero="C5", Estado="Operativa", Tipo="Mixta", Capacidad=150,
+      Piso="1", EstadoAsignacion="Asignada", Observaciones="Acceso a buses"
+    }
+  };
+
+    IEnumerable<PuertaVm> Filtrados =>
+        string.IsNullOrWhiteSpace(filtro)
+          ? datos
+          : datos.Where(p =>
+              (p.AeropuertoNombre + " " + p.Numero + " " + p.Estado + " " + p.Tipo + " " + p.EstadoAsignacion)
+              .Contains(filtro, StringComparison.OrdinalIgnoreCase));
+
+    int totalPaginas => Math.Max(1, (int)Math.Ceiling(Filtrados.Count() / (double)tamPagina));
+    IEnumerable<PuertaVm> PaginaActual => Filtrados.Skip((pagina - 1) * tamPagina).Take(tamPagina);
+
+    IEnumerable<int> NumerosDePagina
+    {
+        get
+        {
+            var start = Math.Max(1, pagina - 2);
+            var end = Math.Min(totalPaginas, start + 4);
+            start = Math.Max(1, end - 4);
+            return Enumerable.Range(start, end - start + 1);
+        }
+    }
+
+    void IrA(int n) => pagina = Math.Clamp(n, 1, totalPaginas);
+
+    string ClaseEstado(string estado) => estado switch
+    {
+        "Operativa" => "bg-success-subtle text-success border border-success-subtle",
+        "En mantenimiento" => "bg-warning-subtle text-warning border border-warning-subtle",
+        _ => "bg-secondary-subtle text-secondary border border-secondary-subtle"
+    };
+
+    class PuertaVm
+    {
+        public int IdPuerta { get; set; }
+        public string AeropuertoNombre { get; set; } = "";
+        public string Numero { get; set; } = "";
+        public string Estado { get; set; } = "";
+        public string Tipo { get; set; } = "";
+        public int Capacidad { get; set; }
+        public string Piso { get; set; } = "";
+        public string EstadoAsignacion { get; set; } = "";
+        public string Observaciones { get; set; } = "";
+    }
+}
